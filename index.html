@@ -42,6 +42,7 @@
         display: flex;
         gap: 8px;
         flex-wrap: wrap;
+        max-width: calc(100% - 24px);
       }
       #controls button {
         appearance: none;
@@ -52,7 +53,7 @@
         font: inherit;
         cursor: pointer;
       }
-      #controls button:hover {
+      #controls button:hover:not(:disabled) {
         border-color: #6a7a8c;
       }
       #controls button.active {
@@ -60,12 +61,18 @@
         color: #e8eef4;
         background: rgba(30, 48, 64, 0.95);
       }
+      #controls button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
       #hint {
         position: absolute;
         right: 12px;
         bottom: 12px;
         color: #6a7580;
         pointer-events: none;
+        text-align: right;
+        white-space: pre;
       }
     </style>
   </head>
@@ -77,8 +84,12 @@
         <button type="button" data-effect="fountain" class="active">1 Fountain</button>
         <button type="button" data-effect="fireworks">2 Fireworks</button>
         <button type="button" data-effect="smoke">3 Smoke</button>
+        <button type="button" data-action="bake">B Bake</button>
+        <button type="button" data-action="mode-live" class="active">L Live</button>
+        <button type="button" data-action="mode-baked" disabled>K Baked</button>
+        <button type="button" data-action="speed">T Speed</button>
       </div>
-      <div id="hint">keys 1 / 2 / 3</div>
+      <div id="hint">1/2/3 effect · B bake · L/K mode · T speed</div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

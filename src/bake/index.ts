@@ -1,26 +1,30 @@
-/**
- * Bake / playback hooks for Part B.
- * Live and baked paths should share the same render entry.
- */
-export type BakeHeaderStub = {
-  version: 1;
-  duration: number;
-  frameRate: number;
-  particleCapacity: number;
-};
+export {
+  BAKE_COMPRESSION_NONE,
+  BAKE_COMPRESSION_QUANT_KEYFRAME,
+  BAKE_DEFAULT_KEYFRAME_INTERVAL,
+  BAKE_HEADER_SIZE,
+  BAKE_MAGIC,
+  BAKE_PACKED_STRIDE,
+  BAKE_SAMPLE_FLOATS,
+  BAKE_SAMPLE_STRIDE,
+  BAKE_VERSION,
+  compressionRatio,
+  deserializeBake,
+  estimateRawBakeBytes,
+  formatByteSize,
+  serializeBake,
+  type BakeAsset,
+  type BakeHeader,
+  type BakeRecordOptions,
+} from './format';
 
-/** Placeholder bake module until Part B recording/playback lands. */
-export function createBakeStub(): {
-  enabled: boolean;
-  header: BakeHeaderStub;
-} {
-  return {
-    enabled: false,
-    header: {
-      version: 1,
-      duration: 0,
-      frameRate: 60,
-      particleCapacity: 0,
-    },
-  };
+/** Trigger a browser download of a bake ArrayBuffer. */
+export function downloadBakeFile(buffer: ArrayBuffer, filename: string): void {
+  const blob = new Blob([buffer], { type: 'application/octet-stream' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
 }

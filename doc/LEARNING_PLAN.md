@@ -438,15 +438,16 @@ Baked:    Uniform(time) → Sample Bake Buffer → Render
 
 ### Week 4 — 烘焙录制与回放
 
-- [ ] Bake schema + 二进制写出
-- [ ] GPU/CPU 录制器
-- [ ] Playback 插值绘制，Live/Baked 切换
+- [x] Bake schema + 二进制写出（`.wxpbake`）
+- [x] GPU 回读录制器（固定 dt）
+- [x] Playback 插值绘制，Live/Baked 切换
 
 ### Week 5 — 压缩与高效、收束
 
-- [ ] 量化（必备）
-- [ ] 关键帧或活跃紧凑（至少一种）
-- [ ] 性能/体积对比与学习总结
+- [x] 量化（pos unorm16 / size unorm16 / color rgba8）
+- [x] 关键帧落盘（默认 interval=4，加载时展开）
+- [x] 性能/体积对比（HUD 显示 compressed vs raw）
+- [ ] 可选：时间差分 / 纹理压缩 / zstd（P2）
 
 ---
 
@@ -483,6 +484,6 @@ Baked:    Uniform(time) → Sample Bake Buffer → Render
 
 ## 下一步
 
-**A3 已完成（M2）**：软盘纹理 billboard、additive / premul 双管线、Fountain / Fireworks / Smoke 预设切换（按钮或键 1/2/3）。
+**B4 主路径已完成（M4）**：落盘为量化 + 关键帧（约数倍～十余倍体积下降，视效果而定）；运行时仍展开为 float 网格采样。
 
-下一阶段 **Week 4 / Part B**：Bake schema、录制、Playback 与 Live 切换。
+可选深化：时间差分、GPU 侧常驻量化缓冲、zstd 熵编码。
