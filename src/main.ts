@@ -1,128 +1,99 @@
-import triangleShader from './shaders/triangle.wgsl?raw';
-import { initGpu, resizeCanvasToDisplaySize, type GpuContext } from './core/gpu';
-import { startFrameLoop } from './core/frameLoop';
-import { createParticleSystemStub } from './particles/system';
+import { initGpu, resizeCanvasToDisplaySize } from './core/gpu';
+import { startFrameLoop, type FrameStats } from './core/frameLoop';
+import { createParticleSystem } from './particles/system';
+import { EFFECT_PRESETS, getEffectPreset } from './particles/effects/presets';
+import type { EffectId } from './particles/types';
 import { createBakeStub } from './bake';
 
 const canvasEl = document.querySelector<HTMLCanvasElement>('#gpu-canvas');
 const hudEl = document.querySelector<HTMLDivElement>('#hud');
+const controlsEl = document.querySelector<HTMLDivElement>('#controls');
 
-if (!canvasEl || !hudEl) {
-  throw new Error('Missing #gpu-canvas or #hud');
+if (!canvasEl || !hudEl || !controlsEl) {
+  throw new Error('Missing #gpu-canvas, #hud, or #controls');
 }
 
 const canvas = canvasEl;
 const hud = hudEl;
+const controls = controlsEl;
 
-function setHud(text: string) {
+/** Write multiline status text into the on-screen HUD. */
+function setHud(text: string): void {
   hud.textContent = text;
 }
 
-type TrianglePass = {
-  pipeline: GPURenderPipeline;
-  uniformBuffer: GPUBuffer;
-  bindGroup: GPUBindGroup;
-  uniformData: Float32Array;
-};
-
-function createTrianglePass(gpu: GpuContext): TrianglePass {
-  const module = gpu.device.createShaderModule({
-    label: 'triangle',
-    code: triangleShader,
-  });
-
-  const pipeline = gpu.device.createRenderPipeline({
-    label: 'triangle-pipeline',
-    layout: 'auto',
-    vertex: { module, entryPoint: 'vs_main' },
-    fragment: {
-      module,
-      entryPoint: 'fs_main',
-      targets: [{ format: gpu.format }],
-    },
-    primitive: { topology: 'triangle-list' },
-  });
-
-  // time + 3× padding f32 → 16 bytes (uniform min binding alignment friendly)
-  const uniformData = new Float32Array(4);
-  const uniformBuffer = gpu.device.createBuffer({
-    label: 'triangle-uniforms',
-    size: uniformData.byteLength,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  });
-
-  const bindGroup = gpu.device.createBindGroup({
-    label: 'triangle-bind-group',
-    layout: pipeline.getBindGroupLayout(0),
-    entries: [{ binding: 0, resource: { buffer: uniformBuffer } }],
-  });
-
-  return { pipeline, uniformBuffer, bindGroup, uniformData };
+/** Highlight the active effect button in the control strip. */
+function syncControlButtons(activeId: EffectId): void {
+  const buttons = controls.querySelectorAll<HTMLButtonElement>('button[data-effect]');
+  for (const btn of buttons) {
+    btn.classList.toggle('active', btn.dataset.effect === activeId);
+  }
 }
 
-async function main() {
+/** Boot WebGPU, create the live particle system, and start the frame loop. */
+async function main(): Promise<void> {
   setHud('requesting WebGPU…');
   const gpu = await initGpu(canvas);
   resizeCanvasToDisplaySize(canvas);
 
-  const pass = createTrianglePass(gpu);
-  const particles = createParticleSystemStub();
+  const particles = createParticleSystem(gpu, EFFECT_PRESETS.fountain);
   const bake = createBakeStub();
-
   const adapterInfo = gpu.adapter.info;
-  setHud(
-    [
-      'wxwebgpu skeleton',
-      `backend: ${adapterInfo.vendor || 'unknown'} / ${adapterInfo.architecture || 'n/a'}`,
-      `mode: ${particles.mode} | bake: ${bake.enabled ? 'on' : 'off'}`,
-      'stage: A0 rotating triangle',
-    ].join('\n'),
-  );
+
+  /** Apply a named effect preset without rebuilding the pass graph. */
+  const applyEffect = (id: EffectId): void => {
+    particles.setEffect(getEffectPreset(id));
+    syncControlButtons(id);
+  };
+
+  controls.addEventListener('click', (event: MouseEvent) => {
+    const target = event.target;
+    if (!(target instanceof HTMLButtonElement)) {
+      return;
+    }
+    const id = target.dataset.effect;
+    if (id === 'fountain' || id === 'fireworks' || id === 'smoke') {
+      applyEffect(id);
+    }
+  });
+
+  window.addEventListener('keydown', (event: KeyboardEvent) => {
+    if (event.key === '1') {
+      applyEffect('fountain');
+    } else if (event.key === '2') {
+      applyEffect('fireworks');
+    } else if (event.key === '3') {
+      applyEffect('smoke');
+    }
+  });
 
   startFrameLoop({
-    onFrame: (dt, time) => {
-      resizeCanvasToDisplaySize(canvas);
-
-      pass.uniformData[0] = time;
-      gpu.device.queue.writeBuffer(
-        pass.uniformBuffer,
-        0,
-        pass.uniformData.buffer,
-        pass.uniformData.byteOffset,
-        pass.uniformData.byteLength,
-      );
+    /** Encode one Live frame: resize if needed, then compute+render submit. */
+    onFrame: (dt: number, time: number): void => {
+      const resized = resizeCanvasToDisplaySize(canvas);
+      if (resized) {
+        particles.resize(canvas.width, canvas.height);
+      }
 
       const encoder = gpu.device.createCommandEncoder({ label: 'frame' });
-      const view = gpu.context.getCurrentTexture().createView();
-      const renderPass = encoder.beginRenderPass({
-        colorAttachments: [
-          {
-            view,
-            clearValue: { r: 0.04, g: 0.05, b: 0.07, a: 1 },
-            loadOp: 'clear',
-            storeOp: 'store',
-          },
-        ],
-      });
-      renderPass.setPipeline(pass.pipeline);
-      renderPass.setBindGroup(0, pass.bindGroup);
-      renderPass.draw(3);
-      renderPass.end();
+      const colorView = gpu.context.getCurrentTexture().createView();
+      particles.frame(encoder, colorView, dt, time);
       gpu.device.queue.submit([encoder.finish()]);
 
-      // Bake hook placeholder — capture path lands in Part B.
       void particles.captureSnapshot(time);
-      void dt;
     },
-    onStats: (stats) => {
+    /** Refresh HUD with effect, backend, particle count, and timing. */
+    onStats: (stats: FrameStats): void => {
+      const cfg = particles.config;
       setHud(
         [
-          'wxwebgpu skeleton',
+          `wxwebgpu — ${cfg.label}`,
           `backend: ${adapterInfo.vendor || 'unknown'} / ${adapterInfo.architecture || 'n/a'}`,
-          `mode: ${particles.mode} | bake: ${bake.enabled ? 'on' : 'off'}`,
+          `mode: ${particles.mode} | bake: ${bake.enabled ? 'on' : 'off'} | blend: ${cfg.blend}`,
+          `particles: ${cfg.count}`,
           `fps: ${stats.fps.toFixed(1)}  frame: ${stats.frameMs.toFixed(2)} ms`,
           `time: ${stats.time.toFixed(2)} s`,
-          'stage: A0 rotating triangle',
+          'stage: A3 textured presets',
         ].join('\n'),
       );
     },

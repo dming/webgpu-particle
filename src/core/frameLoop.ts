@@ -12,6 +12,7 @@ export type FrameLoopHandlers = {
 /** Fixed-ish dt clamp so tab switches do not explode simulation later. */
 const MAX_DT = 1 / 20;
 
+/** Clamp dt and drive rAF; reports smoothed fps about twice per second. */
 export function startFrameLoop(handlers: FrameLoopHandlers): () => void {
   let raf = 0;
   let last = performance.now();
@@ -21,6 +22,7 @@ export function startFrameLoop(handlers: FrameLoopHandlers): () => void {
   let fpsLast = last;
   let smoothedMs = 0;
 
+  /** One animation frame: compute dt, invoke onFrame, periodically emit stats. */
   const tick = (now: number) => {
     raf = requestAnimationFrame(tick);
     const rawDt = (now - last) / 1000;

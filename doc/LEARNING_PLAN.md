@@ -69,40 +69,14 @@
 
 ---
 
-### A1. CPU 粒子原型（2~3 天）
+### A1. CPU 粒子原型 — **已跳过**
 
-**学什么**
-
-- 粒子生命周期：spawn → update → kill/respawn
-- 发射器形状与初速度分布
-- 每帧上传 vertex buffer 的代价
-
-**数据结构（建议）**
-
-```text
-Particle {
-  position: vec3
-  velocity: vec3
-  life, maxLife: f32
-  size: f32
-  color: vec4
-}
-```
-
-**练习**
-
-1. 固定 N 个粒子，重力下落，死后重置
-2. 锥形喷泉
-3. 颜色随 life 渐变
-
-**过关标准**
-
-- 参数可调：发射速率、初速、重力、寿命
-- 明确知道「CPU 更新 + 上传」的瓶颈在哪
+> 决策：不需要 CPU 粒子原型；生命周期 / 发射器直接在 GPU Compute（A2）落地。
+> 代价：少一次「CPU 上传瓶颈」的体感对比；不影响后续管线设计。
 
 ---
 
-### A2. GPU Compute 粒子核心（4~6 天）
+### A2. GPU Compute 粒子核心（4~6 天）— **当前下一步**
 
 **学什么**
 
@@ -443,23 +417,24 @@ Baked:    Uniform(time) → Sample Bake Buffer → Render
 
 ## 每周执行清单（示例 5 周）
 
-### Week 1 — 基础 + CPU 粒子
+### Week 1 — 基础骨架
 
-- [ ] WebGPU 三角与 uniform
-- [ ] CPU 喷泉
-- [ ] 定仓库结构与编码规范（TS + WGSL）
+- [x] WebGPU 三角与 uniform（A0）
+- [x] 定仓库结构与编码规范（TS + WGSL）
+- [x] ~~CPU 喷泉~~（已跳过）
 
-### Week 2 — GPU 模拟核心
+### Week 2 — GPU 模拟核心（当前）
 
-- [ ] Compute update
-- [ ] Storage 对齐问题解决
-- [ ] 喷泉 GPU 版 + 简单力场
+- [x] Compute update + storage particle buffer
+- [x] Struct 对齐 / padding
+- [x] GPU 喷泉（重力 + 寿命重置）+ billboard 绘制
+- [ ] 简单力场（吸引/风）— 可选增强
 
 ### Week 3 — 完善渲染 Pipeline
 
-- [ ] Billboard + 纹理 + 混合 + 深度
-- [ ] 烟火、烟雾两套预设
-- [ ] HUD 与效果切换
+- [x] Billboard + 纹理 + 混合 + 深度
+- [x] 烟火、烟雾两套预设（喷泉保留）
+- [x] HUD / 按键效果切换
 
 ### Week 4 — 烘焙录制与回放
 
@@ -508,4 +483,6 @@ Baked:    Uniform(time) → Sample Bake Buffer → Render
 
 ## 下一步
 
-完成本计划确认后，建议立刻开工 **Week 1**：搭建 WebGPU 项目骨架 + CPU 喷泉，并为 `bake/` 留空模块与 `ParticleSnapshot` 接口，避免 Part B 返工。
+**A3 已完成（M2）**：软盘纹理 billboard、additive / premul 双管线、Fountain / Fireworks / Smoke 预设切换（按钮或键 1/2/3）。
+
+下一阶段 **Week 4 / Part B**：Bake schema、录制、Playback 与 Live 切换。

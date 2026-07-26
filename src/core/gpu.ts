@@ -6,6 +6,7 @@ export type GpuContext = {
   canvas: HTMLCanvasElement;
 };
 
+/** Request adapter/device and configure the canvas swapchain for WebGPU. */
 export async function initGpu(canvas: HTMLCanvasElement): Promise<GpuContext> {
   if (!navigator.gpu) {
     throw new Error('WebGPU is not available. Use latest Chrome or Edge.');
@@ -19,7 +20,7 @@ export async function initGpu(canvas: HTMLCanvasElement): Promise<GpuContext> {
   }
 
   const device = await adapter.requestDevice();
-  device.lost.then((info) => {
+  device.lost.then((info: GPUDeviceLostInfo) => {
     console.error('GPUDevice lost:', info.message);
   });
 
@@ -38,6 +39,7 @@ export async function initGpu(canvas: HTMLCanvasElement): Promise<GpuContext> {
   return { adapter, device, context, format, canvas };
 }
 
+/** Match drawing-buffer size to CSS size × DPR (capped at 2); returns true if resized. */
 export function resizeCanvasToDisplaySize(canvas: HTMLCanvasElement): boolean {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const width = Math.max(1, Math.floor(canvas.clientWidth * dpr));

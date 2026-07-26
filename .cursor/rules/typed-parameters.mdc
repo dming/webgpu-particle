@@ -1,0 +1,39 @@
+---
+description: Prefer explicit types on every function parameter
+alwaysApply: true
+---
+
+# Typed Function Parameters (Learning Project)
+
+This repo is for learning. **Annotate parameter types** on functions whenever TypeScript (or WGSL) allows — do not rely on contextual inference for public/learning surface APIs.
+
+## TypeScript
+
+- Every function parameter should have an **explicit type** (`name: Type`).
+- Includes: exports, locals, nested helpers, and callback parameters (`onFrame`, `map`, `forEach`, etc.).
+- Return types: annotate **exported** functions and any non-obvious locals; inferred `void`/simple locals are OK if parameters are explicit.
+- Prefer named types (`GpuContext`, `ParticleSystemConfig`) over inline object blobs when the shape is reused or taught.
+- Avoid `any`. If unavoidable, comment why. Prefer `unknown` + narrow.
+- Destructured params still need a type on the pattern: `({ x, y }: Point) => ...`.
+
+```ts
+// ❌ BAD — params rely on inference / implicit any
+export function writeUniforms(dt, time, aspect) { ... }
+startFrameLoop({ onFrame(dt, time) { ... } });
+
+// ✅ GOOD
+export function writeUniforms(dt: number, time: number, aspect: number): void { ... }
+startFrameLoop({
+  onFrame(dt: number, time: number) { ... },
+});
+```
+
+## WGSL
+
+- All shader entry and helper params already require types — keep them explicit (`gid: vec3u`, `rng: ptr<function, u32>`, etc.).
+- Match CPU-side buffer layouts to these typed structs.
+
+## When editing
+
+- New functions: typed params required before merge/finish.
+- Touched existing functions: add missing param annotations in the same change.

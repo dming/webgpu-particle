@@ -9,6 +9,7 @@ export type BakeHeaderStub = {
   particleCapacity: number;
 };
 
+/** Placeholder bake module until Part B recording/playback lands. */
 export function createBakeStub(): {
   enabled: boolean;
   header: BakeHeaderStub;

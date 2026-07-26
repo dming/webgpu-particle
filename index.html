@@ -35,12 +35,50 @@
         pointer-events: none;
         white-space: pre;
       }
+      #controls {
+        position: absolute;
+        left: 12px;
+        bottom: 12px;
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      #controls button {
+        appearance: none;
+        border: 1px solid #3a4552;
+        background: rgba(12, 16, 20, 0.85);
+        color: #c8d0d8;
+        padding: 8px 12px;
+        font: inherit;
+        cursor: pointer;
+      }
+      #controls button:hover {
+        border-color: #6a7a8c;
+      }
+      #controls button.active {
+        border-color: #8eb4d8;
+        color: #e8eef4;
+        background: rgba(30, 48, 64, 0.95);
+      }
+      #hint {
+        position: absolute;
+        right: 12px;
+        bottom: 12px;
+        color: #6a7580;
+        pointer-events: none;
+      }
     </style>
   </head>
   <body>
     <div id="app">
       <canvas id="gpu-canvas"></canvas>
       <div id="hud">booting…</div>
+      <div id="controls">
+        <button type="button" data-effect="fountain" class="active">1 Fountain</button>
+        <button type="button" data-effect="fireworks">2 Fireworks</button>
+        <button type="button" data-effect="smoke">3 Smoke</button>
+      </div>
+      <div id="hint">keys 1 / 2 / 3</div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
