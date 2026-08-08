@@ -1,7 +1,6 @@
 import updateShader from '../shaders/update.wgsl?raw';
-import { WORKGROUP_SIZE } from './types';
+import { WORKGROUP_SIZE, type ParticleBufferRange, type ParticleSystemConfig } from './types';
 import { writeFrameUniforms, type FrameUniformBuffers } from './uniforms';
-import type { ParticleSystemConfig } from './types';
 
 export type ParticleSim = {
   /** Encode Live compute update for the current config/count. */
@@ -20,6 +19,7 @@ export function createParticleSim(
   device: GPUDevice,
   particleBuffer: GPUBuffer,
   frameUniforms: FrameUniformBuffers,
+  particleRange?: ParticleBufferRange,
 ): ParticleSim {
   const module = device.createShaderModule({ label: 'update', code: updateShader });
   const pipeline = device.createComputePipeline({
@@ -27,12 +27,15 @@ export function createParticleSim(
     layout: 'auto',
     compute: { module, entryPoint: 'cs_main' },
   });
+  const particleBinding: GPUBufferBinding = particleRange
+    ? { buffer: particleBuffer, offset: particleRange.offset, size: particleRange.size }
+    : { buffer: particleBuffer };
   const bindGroup = device.createBindGroup({
     label: 'particle-update-bg',
     layout: pipeline.getBindGroupLayout(0),
     entries: [
       { binding: 0, resource: { buffer: frameUniforms.buffer } },
-      { binding: 1, resource: { buffer: particleBuffer } },
+      { binding: 1, resource: particleBinding },
     ],
   });
 

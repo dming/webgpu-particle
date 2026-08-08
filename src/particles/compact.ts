@@ -1,5 +1,5 @@
 import compactShader from '../shaders/compact.wgsl?raw';
-import { WORKGROUP_SIZE } from './types';
+import { WORKGROUP_SIZE, type ParticleBufferRange } from './types';
 
 /** GPUDrawIndirectArgs byte size (4×u32). */
 export const INDIRECT_ARGS_SIZE = 16;
@@ -17,6 +17,7 @@ export function createParticleCompactor(
   device: GPUDevice,
   particleBuffer: GPUBuffer,
   maxCount: number,
+  particleRange?: ParticleBufferRange,
 ): ParticleCompactor {
   const module = device.createShaderModule({ label: 'compact', code: compactShader });
 
@@ -104,12 +105,16 @@ export function createParticleCompactor(
     usage: GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_DST,
   });
 
+  const particleBinding: GPUBufferBinding = particleRange
+    ? { buffer: particleBuffer, offset: particleRange.offset, size: particleRange.size }
+    : { buffer: particleBuffer };
+
   const bindGroup = device.createBindGroup({
     label: 'particle-compact-bg',
     layout: bindGroupLayout,
     entries: [
       { binding: 0, resource: { buffer: uniformBuffer } },
-      { binding: 1, resource: { buffer: particleBuffer } },
+      { binding: 1, resource: particleBinding },
       { binding: 2, resource: { buffer: aliveIndexBuffer } },
       { binding: 3, resource: { buffer: counterBuffer } },
       { binding: 4, resource: { buffer: indirectStorageBuffer } },

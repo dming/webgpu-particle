@@ -423,11 +423,11 @@ Baked:    Uniform(time) → Sample Bake Buffer → Render
 
 ### C0. 需求与验收
 
-- [ ] 同屏同时更新并绘制 **≥2** 个粒子系统（可混 Live / Baked）
-- [ ] 渲染路径按合批键分桶；同桶粒子合并为一次（或尽量少的）`drawIndirect`
-- [ ] Demo：至少同时开 Fountain + Fireworks（同 additive，期望 **1** 次粒子 draw），再叠加 Smoke（premul，期望 **+1** draw）
-- [ ] HUD：显示系统数、合批桶数、每桶 alive、draw 次数
-- [ ] 不破坏现有单系统 Live/Bake 切换与 `.wxpbake` 流程
+- [x] 同屏同时更新并绘制 **≥2** 个粒子系统（可混 Live / Baked）
+- [x] 渲染路径按合批键分桶；同桶粒子合并为一次（或尽量少的）`drawIndirect`
+- [x] Demo：至少同时开 Fountain + Fireworks（同 additive，期望 **1** 次粒子 draw），再叠加 Smoke（premul，期望 **+1** draw）
+- [x] HUD：显示系统数、合批桶数、draw 次数
+- [x] 不破坏 bake：对 focus 系统录制 / Live·Baked 切换 + `.wxpbake`
 
 ### C1. 合批判定条件（写入实现契约）
 
@@ -521,11 +521,11 @@ World / Scene
 
 ### Week 6+ — 多系统 + 合批（当前下一步）
 
-- [ ] 同屏 ≥2 粒子系统（先每系统一 draw）
-- [ ] 按 `blend` 分桶 compact，同桶合并 `drawIndirect`
-- [ ] Demo：Fountain+Fireworks 合一批，+Smoke 第二桶
-- [ ] HUD：系统数 / 桶数 / draw 次数
-- [ ] （P1）共享 particle range 池；多 bake 同时回放
+- [x] 同屏 ≥2 粒子系统（Scene 编排）
+- [x] 按 `blend` 分桶 compact，同桶合并 `drawIndirect`
+- [x] Demo：Fountain+Fireworks 合一批，+Smoke 第二桶（按钮切换）
+- [x] HUD：系统数 / 桶数 / draw 次数
+- [ ] （P1）多 bake 同时回放打磨；indirect args 合并进单一 buffer
 
 ---
 

@@ -1,13 +1,12 @@
 import sampleBakeShader from '../shaders/sampleBake.wgsl?raw';
 import type { BakeAsset } from '../bake/format';
-import { WORKGROUP_SIZE } from './types';
+import { WORKGROUP_SIZE, type ParticleBufferRange, type ParticleSystemConfig } from './types';
 import {
   writeFrameUniforms,
   writePlaybackUniforms,
   type FrameUniformBuffers,
   type PlaybackUniformBuffers,
 } from './uniforms';
-import type { ParticleSystemConfig } from './types';
 
 export type BakePlayback = {
   /** Upload dense float bake samples and rebuild the sample bind group. */
@@ -34,6 +33,7 @@ export function createBakePlayback(
   particleBuffer: GPUBuffer,
   frameUniforms: FrameUniformBuffers,
   playbackUniforms: PlaybackUniformBuffers,
+  particleRange?: ParticleBufferRange,
 ): BakePlayback {
   const module = device.createShaderModule({ label: 'sample-bake', code: sampleBakeShader });
   const pipeline = device.createComputePipeline({
@@ -44,6 +44,9 @@ export function createBakePlayback(
 
   let bakeGpuBuffer: GPUBuffer | null = null;
   let bakeBindGroup: GPUBindGroup | null = null;
+  const particleBinding: GPUBufferBinding = particleRange
+    ? { buffer: particleBuffer, offset: particleRange.offset, size: particleRange.size }
+    : { buffer: particleBuffer };
 
   /** Destroy GPU-side bake buffer used for playback sampling. */
   const destroyGpu = (): void => {
@@ -73,7 +76,7 @@ export function createBakePlayback(
         entries: [
           { binding: 0, resource: { buffer: playbackUniforms.buffer } },
           { binding: 1, resource: { buffer: bakeGpuBuffer } },
-          { binding: 2, resource: { buffer: particleBuffer } },
+          { binding: 2, resource: particleBinding },
         ],
       });
     },
