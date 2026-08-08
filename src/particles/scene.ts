@@ -79,6 +79,8 @@ type SceneSlot = {
   mode: SimMode;
   capacity: number;
   liveCount: number;
+  /** Particle index base into the shared buffer. */
+  indexBase: number;
   range: ParticleBufferRange;
   frameUniforms: FrameUniformBuffers;
   sim: ReturnType<typeof createParticleSim>;
@@ -88,6 +90,7 @@ type SceneSlot = {
 
 type SceneBucket = {
   blend: BlendMode;
+  indexBase: number;
   range: ParticleBufferRange;
   capacity: number;
   systemIds: EffectId[];
@@ -100,7 +103,13 @@ function packByBlend(configs: ParticleSystemConfig[]): {
     SceneSlot,
     'enabled' | 'mode' | 'frameUniforms' | 'sim' | 'bakePlayback' | 'bakeAsset' | 'liveCount'
   >[];
-  buckets: { blend: BlendMode; offset: number; capacity: number; systemIds: EffectId[] }[];
+  buckets: {
+    blend: BlendMode;
+    indexBase: number;
+    offset: number;
+    capacity: number;
+    systemIds: EffectId[];
+  }[];
   totalParticles: number;
 } {
   const additive = configs.filter((c: ParticleSystemConfig) => c.blend === 'additive');
@@ -110,13 +119,15 @@ function packByBlend(configs: ParticleSystemConfig[]): {
   let cursor = 0;
   const slots = ordered.map((config: ParticleSystemConfig) => {
     const capacity = alignParticleCapacity(config.count);
-    const offset = cursor * PARTICLE_STRIDE;
+    const indexBase = cursor;
+    const offset = indexBase * PARTICLE_STRIDE;
     const size = capacity * PARTICLE_STRIDE;
     cursor += capacity;
     return {
       id: config.id,
       config,
       capacity,
+      indexBase,
       range: { offset, size },
     };
   });
@@ -125,7 +136,13 @@ function packByBlend(configs: ParticleSystemConfig[]): {
   const makeBucket = (
     blend: BlendMode,
     group: ParticleSystemConfig[],
-  ): { blend: BlendMode; offset: number; capacity: number; systemIds: EffectId[] } | null => {
+  ): {
+    blend: BlendMode;
+    indexBase: number;
+    offset: number;
+    capacity: number;
+    systemIds: EffectId[];
+  } | null => {
     if (group.length === 0) {
       return null;
     }
@@ -135,6 +152,7 @@ function packByBlend(configs: ParticleSystemConfig[]): {
     const capacity = groupSlots.reduce((sum: number, s) => sum + s.capacity, 0);
     return {
       blend,
+      indexBase: first.indexBase,
       offset: first.range.offset,
       capacity,
       systemIds: groupSlots.map((s) => s.id),
@@ -191,14 +209,8 @@ export function createParticleScene(
       mode: 'live' as SimMode,
       liveCount: base.config.count,
       frameUniforms,
-      sim: createParticleSim(device, particleBuffer, frameUniforms, base.range),
-      bakePlayback: createBakePlayback(
-        device,
-        particleBuffer,
-        frameUniforms,
-        playbackUniforms,
-        base.range,
-      ),
+      sim: createParticleSim(device, particleBuffer, frameUniforms),
+      bakePlayback: createBakePlayback(device, particleBuffer, frameUniforms, playbackUniforms),
       bakeAsset: null,
     };
   });
@@ -212,16 +224,16 @@ export function createParticleScene(
     };
     return {
       blend: b.blend,
+      indexBase: b.indexBase,
       range,
       capacity: b.capacity,
       systemIds: b.systemIds,
-      compactor: createParticleCompactor(device, particleBuffer, b.capacity, range),
+      compactor: createParticleCompactor(device, particleBuffer, b.capacity),
     };
   });
 
   const renderBuckets: RenderBucket[] = buckets.map((b: SceneBucket) => ({
     blend: b.blend,
-    particleRange: b.range,
     aliveIndexBuffer: b.compactor.aliveIndexBuffer,
     indirectBuffer: b.compactor.indirectBuffer,
   }));
@@ -330,7 +342,15 @@ export function createParticleScene(
       for (let fi = 0; fi < frameCount; fi++) {
         const time = fi * dt;
         const encoder = device.createCommandEncoder({ label: `bake-sim-${id}-${fi}` });
-        slot.sim.encodeSimulate(encoder, slot.config, slot.liveCount, dt, time, aspect);
+        slot.sim.encodeSimulate(
+          encoder,
+          slot.config,
+          slot.liveCount,
+          dt,
+          time,
+          aspect,
+          slot.indexBase,
+        );
         device.queue.submit([encoder.finish()]);
 
         const frameSamples = await readbackBakeSamples(
@@ -394,15 +414,24 @@ export function createParticleScene(
             time,
             playbackTimeScale,
             aspect,
+            slot.indexBase,
           );
         } else {
-          slot.sim.encodeSimulate(encoder, slot.config, slot.liveCount, dt, time, aspect);
+          slot.sim.encodeSimulate(
+            encoder,
+            slot.config,
+            slot.liveCount,
+            dt,
+            time,
+            aspect,
+            slot.indexBase,
+          );
         }
       }
 
       // Disabled systems stay cleared; compact still scans full blend span (dead skipped).
       for (const bucket of buckets) {
-        bucket.compactor.encode(encoder, bucket.capacity);
+        bucket.compactor.encode(encoder, bucket.capacity, bucket.indexBase);
       }
 
       writeSceneCamera(time, aspect);

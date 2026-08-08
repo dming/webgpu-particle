@@ -1,5 +1,5 @@
 import updateShader from '../shaders/update.wgsl?raw';
-import { WORKGROUP_SIZE, type ParticleBufferRange, type ParticleSystemConfig } from './types';
+import { WORKGROUP_SIZE, type ParticleSystemConfig } from './types';
 import { writeFrameUniforms, type FrameUniformBuffers } from './uniforms';
 
 export type ParticleSim = {
@@ -11,6 +11,7 @@ export type ParticleSim = {
     dt: number,
     time: number,
     aspect: number,
+    indexOffset?: number,
   ) => void;
 };
 
@@ -19,7 +20,6 @@ export function createParticleSim(
   device: GPUDevice,
   particleBuffer: GPUBuffer,
   frameUniforms: FrameUniformBuffers,
-  particleRange?: ParticleBufferRange,
 ): ParticleSim {
   const module = device.createShaderModule({ label: 'update', code: updateShader });
   const pipeline = device.createComputePipeline({
@@ -27,15 +27,12 @@ export function createParticleSim(
     layout: 'auto',
     compute: { module, entryPoint: 'cs_main' },
   });
-  const particleBinding: GPUBufferBinding = particleRange
-    ? { buffer: particleBuffer, offset: particleRange.offset, size: particleRange.size }
-    : { buffer: particleBuffer };
   const bindGroup = device.createBindGroup({
     label: 'particle-update-bg',
     layout: pipeline.getBindGroupLayout(0),
     entries: [
       { binding: 0, resource: { buffer: frameUniforms.buffer } },
-      { binding: 1, resource: particleBinding },
+      { binding: 1, resource: { buffer: particleBuffer } },
     ],
   });
 
@@ -47,8 +44,9 @@ export function createParticleSim(
       dt: number,
       time: number,
       aspect: number,
+      indexOffset: number = 0,
     ): void => {
-      writeFrameUniforms(device, frameUniforms, config, liveCount, dt, time, aspect);
+      writeFrameUniforms(device, frameUniforms, config, liveCount, dt, time, aspect, indexOffset);
       const pass = encoder.beginComputePass({ label: 'particle-update' });
       pass.setPipeline(pipeline);
       pass.setBindGroup(0, bindGroup);

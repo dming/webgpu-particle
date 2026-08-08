@@ -1,13 +1,12 @@
 import renderShader from '../shaders/render.wgsl?raw';
 import { additiveBlend, premultipliedBlend } from './blend';
 import { createParticleSampler, createSoftDiscTexture } from './texture';
-import type { BlendMode, ParticleBufferRange } from './types';
+import type { BlendMode } from './types';
 import type { FrameUniformBuffers } from './uniforms';
 
 /** One material bucket ready for a single drawIndirect. */
 export type RenderBucket = {
   blend: BlendMode;
-  particleRange: ParticleBufferRange;
   aliveIndexBuffer: GPUBuffer;
   indirectBuffer: GPUBuffer;
 };
@@ -19,7 +18,7 @@ export type BatchedParticleRenderer = {
   encodeRender: (
     encoder: GPUCommandEncoder,
     colorView: GPUTextureView,
-    clearColor: GPUColor,
+    clearColor: { r: number; g: number; b: number; a: number },
     canvasWidth: number,
     canvasHeight: number,
   ) => void;
@@ -74,7 +73,7 @@ export function createBatchedParticleRenderer(
     bindGroup: GPUBindGroup;
   };
 
-  /** Bind scene camera uniforms + a particle subrange + compact buffers. */
+  /** Bind scene camera uniforms + full particle buffer + compact buffers. */
   const prepareBucket = (bucket: RenderBucket): PreparedBucket => {
     const usePremul = bucket.blend === 'premultiplied';
     const pipeline = usePremul ? premulPipeline : additivePipeline;
@@ -83,14 +82,7 @@ export function createBatchedParticleRenderer(
       layout: pipeline.getBindGroupLayout(0),
       entries: [
         { binding: 0, resource: { buffer: frameUniforms.buffer } },
-        {
-          binding: 1,
-          resource: {
-            buffer: particleBuffer,
-            offset: bucket.particleRange.offset,
-            size: bucket.particleRange.size,
-          },
-        },
+        { binding: 1, resource: { buffer: particleBuffer } },
         { binding: 2, resource: spriteView },
         { binding: 3, resource: spriteSampler },
         { binding: 4, resource: { buffer: bucket.aliveIndexBuffer } },
@@ -135,7 +127,7 @@ export function createBatchedParticleRenderer(
     encodeRender: (
       encoder: GPUCommandEncoder,
       colorView: GPUTextureView,
-      clearColor: GPUColor,
+      clearColor: { r: number; g: number; b: number; a: number },
       canvasWidth: number,
       canvasHeight: number,
     ): void => {

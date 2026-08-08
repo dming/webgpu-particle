@@ -12,7 +12,7 @@ struct Particle {
 
 struct CompactUniforms {
   count: u32,
-  _pad0: u32,
+  base_index: u32,
   _pad1: u32,
   _pad2: u32,
 }
@@ -33,10 +33,11 @@ struct DrawIndirectArgs {
 /** Append one alive particle index via atomic compaction. */
 @compute @workgroup_size(64)
 fn cs_compact(@builtin(global_invocation_id) gid: vec3u) {
-  let i = gid.x;
-  if (i >= u.count) {
+  let local = gid.x;
+  if (local >= u.count) {
     return;
   }
+  let i = local + u.base_index;
   let p = particles[i];
   // Dead particles are life <= 0; size/alpha still discarded in the FS.
   if (p.life > 0.0) {

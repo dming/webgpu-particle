@@ -33,7 +33,7 @@ struct FrameUniforms {
   color_a: vec4f,
   color_b: vec4f,
   effect_mode: u32,
-  _pad_u0: u32,
+  index_offset: u32,
   _pad_u1: u32,
   _pad_u2: u32,
   burst_period: f32,
@@ -122,10 +122,11 @@ fn in_burst_window() -> bool {
 /** Integrate one particle; respawn according to effect mode when life expires. */
 @compute @workgroup_size(64)
 fn cs_main(@builtin(global_invocation_id) gid: vec3u) {
-  let i = gid.x;
-  if (i >= u.count) {
+  let local = gid.x;
+  if (local >= u.count) {
     return;
   }
+  let i = local + u.index_offset;
 
   var rng = u.seed ^ (i * 747796405u) ^ bitcast<u32>(u.time);
   var p = particles[i];
