@@ -9,6 +9,7 @@ export async function readbackBakeSamples(
   device: GPUDevice,
   particleBuffer: GPUBuffer,
   liveCount: number,
+  byteOffset: number = 0,
 ): Promise<Float32Array> {
   const byteSize = liveCount * PARTICLE_STRIDE;
   const staging = device.createBuffer({
@@ -18,7 +19,7 @@ export async function readbackBakeSamples(
   });
 
   const encoder = device.createCommandEncoder({ label: 'particle-readback-enc' });
-  encoder.copyBufferToBuffer(particleBuffer, 0, staging, 0, byteSize);
+  encoder.copyBufferToBuffer(particleBuffer, byteOffset, staging, 0, byteSize);
   device.queue.submit([encoder.finish()]);
 
   await staging.mapAsync(GPUMapMode.READ);

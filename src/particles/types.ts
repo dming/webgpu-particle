@@ -4,6 +4,20 @@ export const PARTICLE_FLOATS = 16; // 64 bytes
 export const PARTICLE_STRIDE = PARTICLE_FLOATS * 4;
 export const PARTICLE_COUNT = 8192;
 export const WORKGROUP_SIZE = 64;
+/** Typical minStorageBufferOffsetAlignment; keep particle ranges bindable. */
+export const STORAGE_BUFFER_ALIGN = 256;
+
+/** Byte range into a shared particle storage buffer. */
+export type ParticleBufferRange = {
+  offset: number;
+  size: number;
+};
+
+/** Round capacity up so `count * PARTICLE_STRIDE` is STORAGE_BUFFER_ALIGN-aligned. */
+export function alignParticleCapacity(count: number): number {
+  const perAlign = STORAGE_BUFFER_ALIGN / PARTICLE_STRIDE;
+  return Math.max(perAlign, Math.ceil(count / perAlign) * perAlign);
+}
 
 /**
  * Layout (64B):

@@ -12,7 +12,7 @@ npm install
 npm run dev
 ```
 
-浏览器打开 `http://127.0.0.1:5173/`。当前阶段为 **B4**：量化 + 关键帧压缩烘焙。
+浏览器打开 `http://127.0.0.1:5173/`。主线 bake（量化 + 关键帧）已通；下一步见 `doc/LEARNING_PLAN.md` **Part C**：多系统并发 + 合批绘制。
 
 - 效果参数：`src/particles/effects/presets.json`
 - 烘焙：按 `B`（约 1.5s @ 20fps），下载压缩 `.wxpbake`（量化 + 关键帧），并进入 Baked 模式
