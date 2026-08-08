@@ -40,8 +40,9 @@
 | 5 | 烘焙数据格式与录制 | 4~5 天 | bake 写出、playback 读入 |
 | 6 | 高效回放与压缩 | 4~6 天 | 采样、间接绘制、量化/关键帧 |
 | 7 | 综合演示与对比 | 2~3 天 | 实时 vs 烘焙 A/B、文档沉淀 |
+| 8 | 多系统并发 + 合批绘制 | — | 同屏多 ParticleSystem，按材质桶少 draw |
 
-合计约 **4~6 周**（按每天有效编码 2~4 小时估算，可按全职压缩到 2~3 周）。
+合计约 **4~6 周**主线（按每天有效编码 2~4 小时估算，可按全职压缩到 2~3 周）；阶段 8 为下一迭代。
 
 ---
 
@@ -411,10 +412,80 @@ Baked:    Uniform(time) → Sample Bake Buffer → Render
 2. **模拟可替换**：Update 来源是 compute 还是 bake sample，对 Renderer 透明  
 3. **先正确后压缩**：Raw bake 跑通再量化/关键帧  
 4. **种子与固定 dt**：没有可复现，就没有可信烘焙  
+5. **合批按渲染状态分桶**：多系统可并存；draw 次数跟材质桶走，不跟系统个数走  
 
 ---
 
-## 每周执行清单（示例 5 周）
+## Part C：多粒子系统并发 + 合批渲染（下一步）
+
+> 现状：同时只跑 **一个** `ParticleSystem`；每帧一次 compact → 一次 `drawIndirect`。  
+> 目标：同屏多个粒子系统；渲染前按合批条件归组，**尽量少 draw / 少 pipeline 切换**。
+
+### C0. 需求与验收
+
+- [ ] 同屏同时更新并绘制 **≥2** 个粒子系统（可混 Live / Baked）
+- [ ] 渲染路径按合批键分桶；同桶粒子合并为一次（或尽量少的）`drawIndirect`
+- [ ] Demo：至少同时开 Fountain + Fireworks（同 additive，期望 **1** 次粒子 draw），再叠加 Smoke（premul，期望 **+1** draw）
+- [ ] HUD：显示系统数、合批桶数、每桶 alive、draw 次数
+- [ ] 不破坏现有单系统 Live/Bake 切换与 `.wxpbake` 流程
+
+### C1. 合批判定条件（写入实现契约）
+
+**必须相同才进同一桶（否则拆 draw）：**
+
+| 键 | 说明 |
+|----|------|
+| `blend` | `additive` / `premultiplied` → 不同 pipeline |
+| shader + depth | 同一 billboard VS/FS、depth test on / write off |
+| 纹理绑定 | 同一 sprite / atlas + sampler（或可合并进同一 atlas） |
+| 缓冲布局 | 同一 `Particle` stride / 同一实例扩展方式 |
+
+**可以不同仍合进一桶：**
+
+- 发射器参数、力场、颜色、尺寸、寿命、`effect_mode`
+- Live compute vs Bake sample（写入同一或可拼接的 particle 存储即可）
+- 各系统自己的 count / seed / clear 无关字段
+
+**建议仍拆开（即使技术能合）：**
+
+- 需要不同半透明排序策略的层
+- 屏占比差极大、一桶 overdraw 难控时
+
+**规模建议（单桶 alive）：** 演示约 2K～16K；压测上限先盯 64K。合批不是为了冲百万粒子。
+
+### C2. 建议架构切片
+
+```text
+World / Scene
+  ├─ systems[]: 各自 sim 或 sampleBake → 写入 particle 存储（分 range 或共享池）
+  ├─ Batcher: 按 (blend [, atlasId]) 分桶
+  │     └─ 每桶: compact alive → 填 indirect args
+  └─ Renderer: 同一 color pass 内按桶 setPipeline + drawIndirect
+```
+
+**实现顺序（P0 → P1）：**
+
+1. **P0 — 多系统编排**：`main` / 薄 `Scene` 持有多个 system；每帧依次 update，但仍可先「每系统一 draw」跑通同屏  
+2. **P0 — 合批键 + 分桶 compact**：同 `blend`（当前纹理统一 soft-disc）合并 compact/indirect；Fountain+Fireworks → 1 draw  
+3. **P1 — 共享 particle 池 / range**：减少多 buffer 绑定；indirect args 打进同一 INDIRECT buffer  
+4. **P1 — Bake 多 clip**：多 bake 资产同时采样进池，仍走同一分桶绘制  
+5. **P2 — 图集 / 材质 ID**：合批键扩展为 `(blend, atlasId)`；视锥粗裁可选  
+
+**非目标（本阶段不做）：** 全粒子全局排序、自动合并不同 blend、为合批复制多套 render shader。
+
+### C3. 与现有模块关系
+
+| 模块 | 变化方向 |
+|------|----------|
+| `system.ts` | 从「唯一世界」变为可多实例；或拆出 `Scene` 编排 |
+| `compact.ts` / `compact.wgsl` | 支持按桶 / range 压缩，或多系统 append 进共享 alive 列表 |
+| `render.ts` | 一 pass 多桶：循环 pipeline + `drawIndirect`（或 multi-draw 后续） |
+| `main.ts` | Demo：多系统开关，不再互斥只留一个 effect |
+| Bake | 单系统录制可保持；并发回放走 Scene + 分桶 |
+
+---
+
+## 每周执行清单（示例 5 周 + 下一迭代）
 
 ### Week 1 — 基础骨架
 
@@ -422,7 +493,7 @@ Baked:    Uniform(time) → Sample Bake Buffer → Render
 - [x] 定仓库结构与编码规范（TS + WGSL）
 - [x] ~~CPU 喷泉~~（已跳过）
 
-### Week 2 — GPU 模拟核心（当前）
+### Week 2 — GPU 模拟核心
 
 - [x] Compute update + storage particle buffer
 - [x] Struct 对齐 / padding
@@ -448,6 +519,14 @@ Baked:    Uniform(time) → Sample Bake Buffer → Render
 - [x] 性能/体积对比（HUD 显示 compressed vs raw）
 - [ ] 可选：时间差分 / 纹理压缩 / zstd（P2）
 
+### Week 6+ — 多系统 + 合批（当前下一步）
+
+- [ ] 同屏 ≥2 粒子系统（先每系统一 draw）
+- [ ] 按 `blend` 分桶 compact，同桶合并 `drawIndirect`
+- [ ] Demo：Fountain+Fireworks 合一批，+Smoke 第二桶
+- [ ] HUD：系统数 / 桶数 / draw 次数
+- [ ] （P1）共享 particle range 池；多 bake 同时回放
+
 ---
 
 ## 每日学习方法（建议）
@@ -469,6 +548,8 @@ Baked:    Uniform(time) → Sample Bake Buffer → Render
 | mapAsync 回读太慢 | 降规模 bake；分帧录制；或 CPU 同源 bake |
 | 半透明排序 | 学习期 additive 为主；排序作 P2 |
 | 范围膨胀 | 严格按 P0→P1；P2 只在主验收后做 |
+| 多系统合批拆太细 | 合批键先只取 `blend`；纹理统一再引入 atlasId |
+| 按系统数 draw | 错误方向；draw 应跟材质桶数走 |
 
 ---
 
@@ -478,13 +559,19 @@ Baked:    Uniform(time) → Sample Bake Buffer → Render
 - **M2**：三效果 + 完整 draw 状态（Part A3 完成）→ *「完善渲染 Pipeline」达成*
 - **M3**：Raw bake 可回放（Part B3 完成）
 - **M4**：量化 bake + 性能对比（Part B4/B5 完成）→ *「烘焙高效渲染」达成*
+- **M5**（下一步）：同屏多粒子系统 + 按合批键分桶绘制（Part C）→ *draw 数 ≈ 材质桶数*
 
 ---
 
 ## 下一步
 
-**A4 工程化拆分已完成**：`system.ts` 只编排；`sim` / `render` / `bakePlayback` / `uniforms` / `readback` 分模块。
+**当前需求（Part C / M5）：多粒子系统同时渲染，并尽量合批。**
 
-主线 M1–M4 + A4 已齐；已加 **间接绘制**（compact alive → `drawIndirect`）。
+1. 支持同屏多个粒子系统（Live / Baked 可并存）  
+2. 渲染前按合批条件（先以 `blend` 为主键）归桶  
+3. 同桶 compact + `drawIndirect`，使粒子相关 draw/pass 尽量少  
+4. Demo 验收：Fountain+Fireworks → 1 桶；再加 Smoke → 2 桶  
 
-仍可选：时间差分、GPU 常驻量化、力场交互。
+主线 M1–M4 + A4 + 单系统间接绘制已齐。  
+
+仍可选（不挡 M5）：时间差分、GPU 常驻量化、力场交互、图集变体。
