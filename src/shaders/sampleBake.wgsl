@@ -24,7 +24,7 @@ struct PlaybackUniforms {
   frame_count: u32,
   particle_count: u32,
   loop_enabled: u32,
-  _pad1: u32,
+  index_offset: u32,
 }
 
 @group(0) @binding(0) var<uniform> u: PlaybackUniforms;
@@ -50,10 +50,11 @@ fn apply_sample(i: u32, a: BakeSample, b: BakeSample, t: f32) {
 /** Sample the frame-grid bake at u.time and write the particle buffer. */
 @compute @workgroup_size(64)
 fn cs_main(@builtin(global_invocation_id) gid: vec3u) {
-  let i = gid.x;
-  if (i >= u.particle_count) {
+  let local = gid.x;
+  if (local >= u.particle_count) {
     return;
   }
+  let i = local + u.index_offset;
 
   var t = u.time;
   if (u.loop_enabled != 0u) {
@@ -68,7 +69,7 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3u) {
   let f1 = min(f0 + 1u, max_frame);
   let frac = clamp(f - f32(f0), 0.0, 1.0);
 
-  let a = bake[f0 * u.particle_count + i];
-  let b = bake[f1 * u.particle_count + i];
+  let a = bake[f0 * u.particle_count + local];
+  let b = bake[f1 * u.particle_count + local];
   apply_sample(i, a, b, frac);
 }

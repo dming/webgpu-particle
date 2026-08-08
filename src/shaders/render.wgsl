@@ -33,7 +33,7 @@ struct FrameUniforms {
   color_a: vec4f,
   color_b: vec4f,
   effect_mode: u32,
-  _pad_u0: u32,
+  index_offset: u32,
   _pad_u1: u32,
   _pad_u2: u32,
   burst_period: f32,

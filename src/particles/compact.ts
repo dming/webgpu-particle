@@ -1,5 +1,5 @@
 import compactShader from '../shaders/compact.wgsl?raw';
-import { WORKGROUP_SIZE, type ParticleBufferRange } from './types';
+import { WORKGROUP_SIZE } from './types';
 
 /** GPUDrawIndirectArgs byte size (4×u32). */
 export const INDIRECT_ARGS_SIZE = 16;
@@ -8,7 +8,7 @@ export type ParticleCompactor = {
   aliveIndexBuffer: GPUBuffer;
   indirectBuffer: GPUBuffer;
   /** Reset counter, compact alive indices, fill drawIndirect args. */
-  encode: (encoder: GPUCommandEncoder, capacity: number) => void;
+  encode: (encoder: GPUCommandEncoder, capacity: number, baseIndex?: number) => void;
   destroy: () => void;
 };
 
@@ -17,7 +17,6 @@ export function createParticleCompactor(
   device: GPUDevice,
   particleBuffer: GPUBuffer,
   maxCount: number,
-  particleRange?: ParticleBufferRange,
 ): ParticleCompactor {
   const module = device.createShaderModule({ label: 'compact', code: compactShader });
 
@@ -105,16 +104,12 @@ export function createParticleCompactor(
     usage: GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_DST,
   });
 
-  const particleBinding: GPUBufferBinding = particleRange
-    ? { buffer: particleBuffer, offset: particleRange.offset, size: particleRange.size }
-    : { buffer: particleBuffer };
-
   const bindGroup = device.createBindGroup({
     label: 'particle-compact-bg',
     layout: bindGroupLayout,
     entries: [
       { binding: 0, resource: { buffer: uniformBuffer } },
-      { binding: 1, resource: particleBinding },
+      { binding: 1, resource: { buffer: particleBuffer } },
       { binding: 2, resource: { buffer: aliveIndexBuffer } },
       { binding: 3, resource: { buffer: counterBuffer } },
       { binding: 4, resource: { buffer: indirectStorageBuffer } },
@@ -126,8 +121,9 @@ export function createParticleCompactor(
   return {
     aliveIndexBuffer,
     indirectBuffer,
-    encode: (encoder: GPUCommandEncoder, capacity: number): void => {
+    encode: (encoder: GPUCommandEncoder, capacity: number, baseIndex: number = 0): void => {
       uniformData[0] = capacity;
+      uniformData[1] = baseIndex;
       device.queue.writeBuffer(uniformBuffer, 0, uniformData);
       device.queue.writeBuffer(counterBuffer, 0, zeroCounter);
 

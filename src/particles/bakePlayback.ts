@@ -1,6 +1,6 @@
 import sampleBakeShader from '../shaders/sampleBake.wgsl?raw';
 import type { BakeAsset } from '../bake/format';
-import { WORKGROUP_SIZE, type ParticleBufferRange, type ParticleSystemConfig } from './types';
+import { WORKGROUP_SIZE, type ParticleSystemConfig } from './types';
 import {
   writeFrameUniforms,
   writePlaybackUniforms,
@@ -22,6 +22,7 @@ export type BakePlayback = {
     time: number,
     playbackTimeScale: number,
     aspect: number,
+    indexOffset?: number,
   ) => void;
   /** Release playback uniform buffer. */
   destroy: () => void;
@@ -33,7 +34,6 @@ export function createBakePlayback(
   particleBuffer: GPUBuffer,
   frameUniforms: FrameUniformBuffers,
   playbackUniforms: PlaybackUniformBuffers,
-  particleRange?: ParticleBufferRange,
 ): BakePlayback {
   const module = device.createShaderModule({ label: 'sample-bake', code: sampleBakeShader });
   const pipeline = device.createComputePipeline({
@@ -44,9 +44,6 @@ export function createBakePlayback(
 
   let bakeGpuBuffer: GPUBuffer | null = null;
   let bakeBindGroup: GPUBindGroup | null = null;
-  const particleBinding: GPUBufferBinding = particleRange
-    ? { buffer: particleBuffer, offset: particleRange.offset, size: particleRange.size }
-    : { buffer: particleBuffer };
 
   /** Destroy GPU-side bake buffer used for playback sampling. */
   const destroyGpu = (): void => {
@@ -76,7 +73,7 @@ export function createBakePlayback(
         entries: [
           { binding: 0, resource: { buffer: playbackUniforms.buffer } },
           { binding: 1, resource: { buffer: bakeGpuBuffer } },
-          { binding: 2, resource: particleBinding },
+          { binding: 2, resource: { buffer: particleBuffer } },
         ],
       });
     },
@@ -89,6 +86,7 @@ export function createBakePlayback(
       time: number,
       playbackTimeScale: number,
       aspect: number,
+      indexOffset: number = 0,
     ): void => {
       if (!bakeBindGroup) {
         throw new Error('Bake GPU resources missing');
@@ -104,8 +102,18 @@ export function createBakePlayback(
         header.frameCount,
         header.particleCount,
         true,
+        indexOffset,
       );
-      writeFrameUniforms(device, frameUniforms, config, liveCount, 0, time * playbackTimeScale, aspect);
+      writeFrameUniforms(
+        device,
+        frameUniforms,
+        config,
+        liveCount,
+        0,
+        time * playbackTimeScale,
+        aspect,
+        indexOffset,
+      );
 
       const pass = encoder.beginComputePass({ label: 'particle-sample-bake' });
       pass.setPipeline(pipeline);

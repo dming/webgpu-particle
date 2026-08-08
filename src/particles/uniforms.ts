@@ -55,6 +55,7 @@ export function writeFrameUniforms(
   dt: number,
   time: number,
   aspect: number,
+  indexOffset: number = 0,
 ): void {
   const cam = makeOrbitCamera(
     aspect,
@@ -112,7 +113,7 @@ export function writeFrameUniforms(
   data[51] = config.colorB[3];
 
   u32[52] = effectModeIndex(config.id);
-  u32[53] = 0;
+  u32[53] = indexOffset >>> 0;
   u32[54] = 0;
   u32[55] = 0;
 
@@ -135,6 +136,7 @@ export function writePlaybackUniforms(
   frameCount: number,
   particleCount: number,
   loopEnabled: boolean,
+  indexOffset: number = 0,
 ): void {
   const { data } = uniforms;
   data[0] = time * playbackTimeScale;
@@ -145,6 +147,6 @@ export function writePlaybackUniforms(
   u32[4] = frameCount;
   u32[5] = particleCount;
   u32[6] = loopEnabled ? 1 : 0;
-  u32[7] = 0;
+  u32[7] = indexOffset >>> 0;
   device.queue.writeBuffer(uniforms.buffer, 0, data.buffer, data.byteOffset, data.byteLength);
 }
