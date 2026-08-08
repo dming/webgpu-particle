@@ -1,0 +1,43 @@
+---
+description: Require short comments on every function for learning
+alwaysApply: true
+---
+
+# Function Comments (Learning Project)
+
+This repo is for learning. **Every function** (TS and WGSL entry points / helpers) needs a **short comment** stating what it does and, if non-obvious, why.
+
+## Rules
+
+- Place the comment **immediately above** the function (TSDoc `/** ... */` for exported/public; `//` is fine for tiny private helpers).
+- **1–2 lines max.** Explain purpose, not a line-by-line rewrite of the body.
+- Mention non-obvious contracts: units, buffer layouts, pass order, GPU vs CPU ownership.
+- WGSL: comment `@compute` / `@vertex` / `@fragment` entry points and non-trivial helpers (`spawn`, RNG, etc.).
+- Nested closures used as real units of work (e.g. `ensureDepth`, `writeUniforms`, `onFrame`) count as functions — comment them too.
+- Skip only: trivial one-liner property accessors, and generated/vendor code (none in this repo).
+
+## Examples
+
+```ts
+/** Request adapter/device and configure the canvas swapchain for WebGPU. */
+export async function initGpu(canvas: HTMLCanvasElement): Promise<GpuContext> { ... }
+
+/** Clamp dt and drive rAF; reports smoothed fps about twice per second. */
+export function startFrameLoop(handlers: FrameLoopHandlers): () => void { ... }
+```
+
+```wgsl
+/** Integrate one particle; respawn in a +Y cone when life expires. */
+@compute @workgroup_size(64)
+fn cs_main(@builtin(global_invocation_id) gid: vec3u) { ... }
+```
+
+```ts
+// ❌ BAD — narrates mechanics already obvious from code
+/** Sets uniformData[24] to dt and uniformData[25] to time then calls writeBuffer. */
+
+// ✅ GOOD — purpose + contract
+/** Pack camera + emitter params into FrameUniforms (160B) and upload. */
+```
+
+When editing existing code, **add missing comments** on touched functions; do not leave new functions uncommented.

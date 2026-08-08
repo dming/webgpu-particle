@@ -1,0 +1,39 @@
+---
+description: WebGPU particle project tech stack and conventions
+alwaysApply: true
+---
+
+# Tech Stack
+
+- **Runtime**: Native WebGPU in browser (Chrome / Edge latest). No WebGL fallback.
+- **Language**: TypeScript + WGSL. Prefer `strict` TS.
+- **Tooling**: Vite. Import shaders with `?raw`.
+- **Types**: `@webgpu/types` for `GPU*` APIs.
+- **Libraries**: No three.js / babylon / regl in the learning path. Hand-roll device, pipelines, buffers.
+- **Docs**: All documentation lives under `doc/`.
+
+# Architecture Conventions
+
+- Live path: `Uniform → Compute Update → Render`
+- Baked path: `Uniform(time) → Sample Bake → Render` (share draw path with Live)
+- Particles stay on GPU (storage buffers); CPU submits uniforms / rare uploads only
+- Billboard quads are the primary draw path (not `point-list`)
+- Fixed `dt` + seed when baking; keep render shared, swap simulation source
+
+# Layout
+
+```text
+src/core/        # device, swapchain, frame loop
+src/math/        # camera, helpers
+src/particles/   # sim, render, emitters, effects
+src/bake/        # record / playback (stub until Part B)
+src/shaders/     # *.wgsl
+doc/             # plans, notes, design docs
+```
+
+# Coding Norms
+
+- Explicit WGSL struct padding; do not rely on implicit `vec3` alignment
+- Depth: test on, write off for typical particles
+- Prefer additive or premultiplied alpha; document blend mode per effect
+- New effects = data presets, not copied pipelines
