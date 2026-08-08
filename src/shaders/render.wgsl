@@ -46,6 +46,7 @@ struct FrameUniforms {
 @group(0) @binding(1) var<storage, read> particles: array<Particle>;
 @group(0) @binding(2) var particle_tex: texture_2d<f32>;
 @group(0) @binding(3) var particle_smp: sampler;
+@group(0) @binding(4) var<storage, read> alive_indices: array<u32>;
 
 struct VsOut {
   @builtin(position) clip_pos: vec4f,
@@ -53,7 +54,7 @@ struct VsOut {
   @location(1) color: vec4f,
 }
 
-/** Expand one particle into a camera-facing quad corner (instance = particle). */
+/** Expand one compacted alive particle into a camera-facing quad corner. */
 @vertex
 fn vs_main(
   @builtin(vertex_index) vid: u32,
@@ -69,16 +70,11 @@ fn vs_main(
   );
   let corner = corners[cid];
 
-  let p = particles[iid];
+  let particle_id = alive_indices[iid];
+  let p = particles[particle_id];
   var out: VsOut;
   out.uv = corner * 0.5 + vec2f(0.5);
   out.color = p.color;
-
-  if (p.life <= 0.0) {
-    out.clip_pos = vec4f(0.0, 0.0, -2.0, 1.0);
-    out.color.a = 0.0;
-    return out;
-  }
 
   let right = u.cam_right.xyz;
   let upv = u.cam_up.xyz;

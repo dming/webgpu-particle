@@ -23,6 +23,9 @@ export async function initGpu(canvas: HTMLCanvasElement): Promise<GpuContext> {
   device.lost.then((info: GPUDeviceLostInfo) => {
     console.error('GPUDevice lost:', info.message);
   });
+  device.addEventListener('uncapturederror', (event: GPUUncapturedErrorEvent) => {
+    console.error('WebGPU uncaptured:', event.error);
+  });
 
   const context = canvas.getContext('webgpu');
   if (!context) {

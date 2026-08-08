@@ -213,7 +213,7 @@ async function main(): Promise<void> {
           progressLine,
           `fps: ${stats.fps.toFixed(1)}  frame: ${stats.frameMs.toFixed(2)} ms`,
           `time: ${stats.time.toFixed(2)} s`,
-          'stage: B4 quant + keyframe compress',
+          'stage: indirect draw (compact alive)',
         ]
           .filter((line): line is string => line !== null)
           .join('\n'),

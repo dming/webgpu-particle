@@ -160,27 +160,26 @@
 **建议模块**
 
 ```text
-src/
-  core/           # device, swapchain, frame loop
-  math/           # camera, noise helpers
-  particles/
-    types.ts      # Particle、Emitter、Force 描述
-    sim.ts        # compute dispatch
-    render.ts     # billboard draw
-    emitters/     # 发射器参数与预设
-    effects/      # fountain / fireworks / smoke 预设
-  bake/           # Part B 入口（先空壳）
-  shaders/
-    update.wgsl
-    render.wgsl
+src/particles/
+  types.ts         # 布局常量、Effect 配置类型
+  uniforms.ts      # Frame/Playback uniform 打包
+  blend.ts         # additive / premul
+  sim.ts           # Live compute update
+  render.ts        # Billboard 绘制 + depth
+  bakePlayback.ts  # Baked sample compute
+  readback.ts      # GPU mapAsync → bake samples
+  system.ts        # 编排（薄）
+  texture.ts       # 软盘精灵
+  effects/         # JSON 预设
 ```
 
 **工程任务**
 
-- [ ] Effect 描述与运行时解耦（数据驱动预设）
-- [ ] Debug HUD：粒子数、发射速率、模式（Live / Baked）
-- [ ] 统一随机种子（便于烘焙可复现）
-- [ ] 定死粒子最大容量 `MAX_PARTICLES` 与工作组策略
+- [x] Effect 描述与运行时解耦（数据驱动预设 JSON）
+- [x] Debug HUD：粒子数、模式（Live / Baked）、bake 体积
+- [x] 统一随机种子（preset seed + fixed dt bake）
+- [x] 定死粒子最大容量 `PARTICLE_COUNT` 与工作组策略
+- [x] Pipeline 模块拆分（sim / render / bakePlayback）
 
 **过关标准**
 
@@ -484,6 +483,8 @@ Baked:    Uniform(time) → Sample Bake Buffer → Render
 
 ## 下一步
 
-**B4 主路径已完成（M4）**：落盘为量化 + 关键帧（约数倍～十余倍体积下降，视效果而定）；运行时仍展开为 float 网格采样。
+**A4 工程化拆分已完成**：`system.ts` 只编排；`sim` / `render` / `bakePlayback` / `uniforms` / `readback` 分模块。
 
-可选深化：时间差分、GPU 侧常驻量化缓冲、zstd 熵编码。
+主线 M1–M4 + A4 已齐；已加 **间接绘制**（compact alive → `drawIndirect`）。
+
+仍可选：时间差分、GPU 常驻量化、力场交互。
